@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>SENTRA | Exploration Dashboard</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
+</head>
+
+<body>
+
+    <!-- Application Header -->
+
+    <header>
+        <h1>SENTRA</h1>
+
+        <p>
+            Sensor-Based Autonomous Exploration
+            and Mapping
+        </p>
+
+        <span id="connection-status">
+            Disconnected
+        </span>
+    </header>
+
+
+    <!-- Navigation -->
+
+    <nav class="navigation">
+
+        <button class="nav-button active"
+                data-tab="map">
+            Map
+        </button>
+
+        <button class="nav-button"
+                data-tab="camera">
+            Camera
+        </button>
+
+        <button class="nav-button"
+                data-tab="settings">
+            Settings
+        </button>
+
+    </nav>
+
+
+    <!-- MAP PAGE -->
+
+    <main id="map-page"
+          class="tab-page dashboard">
+
+        <section class="map-panel">
+
+            <h2>Live Occupancy Map</h2>
+
+            <canvas id="occupancy-map"
+                    width="800"
+                    height="600">
+            </canvas>
+
+            <div class="legend">
+                <span>Free</span>
+                <span>Blocked</span>
+                <span>Unknown</span>
+                <span>Robot</span>
+                <span>A* Path</span>
+            </div>
+
+        </section>
+
+
+        <!-- Robot Information -->
+
+        <section class="status-panel">
+
+            <h2>Robot Status</h2>
+
+            <p>
+                Status:
+                <span id="robot-status">Idle</span>
+            </p>
+
+            <p>
+                Position X:
+                <span id="position-x">--</span> m
+            </p>
+
+            <p>
+                Position Y:
+                <span id="position-y">--</span> m
+            </p>
+
+            <p>
+                Heading:
+                <span id="heading">--</span>°
+            </p>
+
+            <p>
+                Front Distance:
+                <span id="distance">--</span> cm
+            </p>
+
+        </section>
+
+
+        <!-- Mapping Statistics -->
+
+        <section class="mapping-panel">
+
+            <h2>Mapping Statistics</h2>
+
+            <p>
+                Known Grid Cells:
+                <span id="explored">--</span>%
+            </p>
+
+            <p>
+                Route Length:
+                <span id="route-length">--</span> m
+            </p>
+
+            <p>
+                Grid Resolution:
+                <span id="grid-resolution">--</span> cm
+            </p>
+
+            <p>
+                Map Width:
+                <span id="map-width">--</span> m
+            </p>
+
+            <p>
+                Map Height:
+                <span id="map-height">--</span> m
+            </p>
+
+            <p>
+                Known Area:
+                <span id="known-area">--</span> m²
+            </p>
+
+            <p>
+                Path Planning: <span>A*</span>
+            </p>
+
+        </section>
+
+    </main>
+
+
+    <!-- CAMERA PAGE -->
+
+    <main id="camera-page"
+          class="tab-page"
+          hidden>
+
+        <section class="camera-panel">
+
+            <h2>Live Camera</h2>
+
+            <p class="description">
+                External overhead observation
+                of the exploration area.
+            </p>
+
+            <div id="camera-status">
+                Camera Not Configured
+            </div>
+
+            <div class="camera-container">
+
+                <img id="camera-stream"
+                     alt="External camera stream"
+                     hidden>
+
+            </div>
+
+            <div class="button-group">
+
+                <button id="camera-connect"
+                        class="primary-button">
+                    Connect Camera
+                </button>
+
+                <button id="camera-disconnect"
+                        class="secondary-button">
+                    Disconnect
+                </button>
+
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <!-- SETTINGS PAGE -->
+
+    <main id="settings-page"
+          class="tab-page"
+          hidden>
+
+        <section class="settings-panel">
+
+            <h2>Connection Settings</h2>
+
+            <form id="settings-form">
+
+                <!-- Operation Mode -->
+
+                <div class="form-group">
+
+                    <label for="operation-mode">
+                        Operation Mode
+                    </label>
+
+                    <select id="operation-mode">
+
+                        <option value="hardware">
+                            Hardware
+                        </option>
+
+                        <option value="simulation">
+                            Simulation
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- ESP32 Connection -->
+
+                <div class="form-group">
+
+                    <label for="robot-url">
+                        ESP32 WebSocket URL
+                    </label>
+
+                    <input id="robot-url"
+                           type="text"
+                           placeholder="ws://192.168.1.105:81"
+                           autocomplete="off"
+                           spellcheck="false">
+
+                    <small>
+                        Enter the actual WebSocket
+                        address of the robot.
+                    </small>
+
+                </div>
+
+
+                <!-- Camera Connection -->
+
+                <div class="form-group">
+
+                    <label for="camera-url">
+                        Camera Stream URL
+                    </label>
+
+                    <input id="camera-url"
+                           type="text"
+                           placeholder="http://192.168.1.106:8080/video"
+                           autocomplete="off"
+                           spellcheck="false">
+
+                    <small>
+                        Enter the MJPEG stream URL
+                        of the external smartphone.
+                    </small>
+
+                </div>
+
+
+                <!-- Settings Actions -->
+
+                <div class="button-group">
+
+                    <button type="submit"
+                            class="primary-button">
+                        Save &amp; Apply
+                    </button>
+
+                    <button type="button"
+                            id="reset-settings"
+                            class="secondary-button">
+                        Reset Settings
+                    </button>
+
+                </div>
+
+                <p id="settings-message"
+                   role="status">
+                </p>
+
+            </form>
+
+        </section>
+
+
+        <!-- Robot Connection Controls -->
+
+        <section class="settings-panel">
+
+            <h2>Robot Connection</h2>
+
+            <div class="button-group">
+
+                <button id="robot-connect"
+                        class="primary-button">
+                    Connect Robot
+                </button>
+
+                <button id="robot-disconnect"
+                        class="secondary-button">
+                    Disconnect Robot
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- System Information -->
+
+        <section class="settings-panel">
+
+            <h2>System Information</h2>
+
+            <p>Controller: ESP32-U</p>
+            <p>Wi-Fi Mode: Station (STA)</p>
+            <p>Protocol: WebSocket / JSON</p>
+            <p>Camera: External MJPEG Stream</p>
+            <p>Navigation: A*</p>
+
+        </section>
+
+    </main>
+
+
+    <!-- Footer -->
+
+    <footer>
+        <p>
+            EEE309 | Software-Hardware Integration
+            | SENTRA
+        </p>
+    </footer>
+
+</body>
+
+</html>

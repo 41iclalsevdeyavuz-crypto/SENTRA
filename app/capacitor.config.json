@@ -1,0 +1,13 @@
+{
+    "appId": "com.sentra.robot",
+    "appName": "SENTRA",
+    "webDir": "www",
+    "server": {
+        "androidScheme": "http",
+        "cleartext": true
+    },
+    "android": {
+        "allowMixedContent": true,
+        "webContentsDebuggingEnabled": false
+    }
+}

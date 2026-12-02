@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SENTRA</string>
+    <string name="title_activity_main">SENTRA</string>
+    <string name="package_name">com.sentra.robot</string>
+    <string name="custom_url_scheme">com.sentra.robot</string>
+</resources>

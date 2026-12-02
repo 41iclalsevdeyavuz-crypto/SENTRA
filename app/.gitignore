@@ -1,0 +1,23 @@
+# Node.js dependencies
+node_modules/
+
+# Android Studio
+.idea/
+*.iml
+
+# Gradle and build files
+.gradle/
+build/
+local.properties
+
+# Generated application packages
+*.apk
+*.aab
+
+# Signing keys
+*.jks
+*.keystore
+
+# Environment files
+.env
+.env.local
