@@ -68,3 +68,16 @@ vcpkg_installed/
 Testing/
 .cache/
 .vscode/
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Generated test outputs
+sentra_test_route.png
+fig_astar_path.png
+
+# Compiled binaries
+*.exe
