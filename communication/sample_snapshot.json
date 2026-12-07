@@ -1,0 +1,45 @@
+{
+    "type": "map_snapshot",
+    "version": 1,
+    "sequence": 1,
+    "map": {
+        "cellSizeCm": 5,
+        "originXcm": 0,
+        "originYcm": 0,
+        "rows": 5,
+        "cols": 5,
+        "grid": [
+            "?????",
+            "?...?",
+            "?...?",
+            "?..X?",
+            "?????"
+        ]
+    },
+    "robot": {
+        "gridX": 2,
+        "gridY": 2,
+        "xCm": 10,
+        "yCm": 10,
+        "headingDeg": 0,
+        "state": "EXPLORING"
+    },
+    "sensors": {
+        "forwardCm": null,
+        "leftCm": null,
+        "rightCm": null,
+        "servoAngleDeg": null,
+        "encoderLeft": null,
+        "encoderRight": null
+    },
+    "path": [
+        {
+            "gridX": 2,
+            "gridY": 2
+        },
+        {
+            "gridX": 3,
+            "gridY": 2
+        }
+    ]
+}
