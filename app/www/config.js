@@ -65,12 +65,13 @@ export const CONNECTION_CONFIG = {
 
     wifiMode: "STA",
 
-    protocol: "WebSocket",
+    protocol: "HTTP / WebSocket",
 
     simulationMode: false,
 
-    // TODO: Insert actual ESP32 IP address and port.
-    websocketUrl: "",
+    websocketUrl: "http://192.168.4.20:5000",
+
+    pollingIntervalMs: 500,
 
     reconnectIntervalMs: 3000,
 

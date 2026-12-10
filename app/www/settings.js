@@ -44,9 +44,9 @@ export function validateSettings(settings) {
 
         const url = new URL(robotUrl);
 
-        if (!["ws:", "wss:"].includes(url.protocol)) {
+        if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) {
             throw new Error(
-                "Robot URL must start with ws:// or wss://"
+                "Robot URL must start with http://, https://, ws:// or wss://"
             );
         }
     }

@@ -17,6 +17,10 @@ export class RobotCommunication {
 
         this.lastDataTime = 0;
         this.shouldReconnect = false;
+        this.httpTimer = null;
+        this.httpActive = false;
+        this.httpGeneration = 0;
+        this.httpController = null;
     }
 
 
@@ -37,6 +41,10 @@ export class RobotCommunication {
     // ==============================================
 
     connect() {
+        if (/^https?:\/\//i.test(this.url)) {
+            this.connectHttp();
+            return;
+        }
 
         if (
             this.socket &&
@@ -205,6 +213,222 @@ export class RobotCommunication {
     // 7. AUTOMATIC RECONNECTION
     // ==============================================
 
+    
+    // ==============================================
+    // HTTP HARDWARE CONNECTION
+    // ==============================================
+
+    connectHttp() {
+
+        if (this.httpActive) return;
+
+        this.httpActive = true;
+
+        const generation = ++this.httpGeneration;
+
+        this.onStatus("Connecting");
+
+        const poll = async () => {
+
+            if (!this.httpActive ||
+                generation !== this.httpGeneration) return;
+
+            const controller = new AbortController();
+
+            this.httpController = controller;
+
+            const timeout = setTimeout(
+                () => controller.abort(),
+                CONNECTION_CONFIG.dataTimeoutMs
+            );
+
+            try {
+
+                const base = new URL(this.url).origin;
+
+                const response = await fetch(
+                    `${base}/api/state`,
+                    {
+                        cache: "no-store",
+                        signal: controller.signal
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const state = await response.json();
+
+                if (!this.httpActive ||
+                    generation !== this.httpGeneration) return;
+
+                if (!state.map || !state.robot) {
+
+                    this.onStatus("Waiting for Data");
+
+                } else {
+
+                    const packet = this.convertHttpData(state);
+
+                    const accepted = this.onData(packet);
+
+                    if (accepted !== false) {
+
+                        this.lastDataTime = Date.now();
+
+                        const age = Date.now() -
+                            state.updated * 1000;
+
+                        this.onStatus(
+                            age > CONNECTION_CONFIG.dataTimeoutMs
+                                ? "Data Stale"
+                                : "Connected"
+                        );
+                    }
+                }
+
+            } catch (error) {
+
+                if (this.httpActive &&
+                    generation === this.httpGeneration) {
+
+                    console.error("HTTP error:", error);
+
+                    this.onStatus("Connection Error");
+                }
+
+            } finally {
+
+                clearTimeout(timeout);
+
+                if (this.httpActive &&
+                    generation === this.httpGeneration) {
+
+                    this.httpTimer = setTimeout(
+                        poll,
+                        CONNECTION_CONFIG.pollingIntervalMs || 500
+                    );
+                }
+            }
+        };
+
+        poll();
+    }
+
+
+    // ==============================================
+    // CONVERT HARDWARE API TO APP FORMAT
+    // ==============================================
+
+    convertHttpData(state) {
+
+        const m = state.map;
+        const r = state.robot;
+
+        const cellSizeCm = m.cell_m * 100;
+
+        const toGrid = (x, y) => ({
+
+            gridX: Math.max(
+                0,
+                Math.min(
+                    m.cols - 1,
+                    Math.floor(x / m.cell_m)
+                )
+            ),
+
+            gridY: Math.max(
+                0,
+                Math.min(
+                    m.rows - 1,
+                    Math.floor(y / m.cell_m)
+                )
+            )
+        });
+
+        return {
+
+            type: "map_snapshot",
+
+            version: 1,
+
+            map: {
+
+                rows: m.rows,
+                cols: m.cols,
+                cellSizeCm: cellSizeCm,
+
+                originXcm: 0,
+                originYcm: 0,
+
+                grid: m.grid.map(row =>
+                    Array.from(row).map(cell =>
+                        cell === "1" ? "X" : "."
+                    )
+                )
+            },
+
+            robot: {
+
+                ...toGrid(r.x, r.y),
+
+                xCm: r.x * 100,
+                yCm: r.y * 100,
+
+                headingDeg: -r.heading,
+
+                state: state.status
+            },
+
+            path: (state.path || []).map(point =>
+                toGrid(point[0], point[1])
+            ),
+
+            sensors: {},
+
+            hardwareState: state
+        };
+    }
+
+
+    // ==============================================
+    // SEND GOAL TO HARDWARE BACKEND
+    // ==============================================
+
+    async sendGoal(x, y) {
+
+        if (!this.httpActive) {
+            throw new Error("Hardware is not connected.");
+        }
+
+        if (!Number.isFinite(x) || !Number.isFinite(y)) {
+            throw new Error("Invalid goal coordinates.");
+        }
+
+        const base = new URL(this.url).origin;
+
+        const response = await fetch(
+            `${base}/api/goal`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({ x, y })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not send goal.");
+        }
+
+        return await response.json();
+    }
+
+
     scheduleReconnect() {
 
         if (!this.shouldReconnect) return;
@@ -261,6 +485,17 @@ export class RobotCommunication {
     // ==============================================
 
     disconnect() {
+        this.httpActive = false;
+
+        this.httpGeneration++;
+
+        clearTimeout(this.httpTimer);
+
+        this.httpTimer = null;
+
+        this.httpController?.abort();
+
+        this.httpController = null;
 
         this.shouldReconnect = false;
 

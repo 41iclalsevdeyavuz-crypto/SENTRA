@@ -297,9 +297,11 @@ function updateDashboard(data) {
         formatValue(statistics.exploredPercentage)
     );
 
-    const routeLength = calculateRouteLength(
-        data.path,
-        data.map.cellSizeCm
+    const routeLength =
+        data.hardwareState?.path_length_m ??
+        calculateRouteLength(
+            data.path,
+            data.map.cellSizeCm
     );
 
     setText(
@@ -379,7 +381,7 @@ function startHardware() {
 
     clearDashboard();
 
-    showWaitingScreen("Connecting to ESP32-U");
+    showWaitingScreen("Connecting to SENTRA Backend");
 
     communication = new RobotCommunication(
         handleRobotData,
