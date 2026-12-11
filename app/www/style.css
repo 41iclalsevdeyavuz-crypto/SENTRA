@@ -487,3 +487,75 @@ button:disabled {
         font-size: 16px;
     }
 }
+
+
+/* =========================================
+   SENTRA - Hardware Navigation Controls
+   ========================================= */
+
+:root {
+    --trail: #16a34a;
+    --goal: #a855f7;
+    --selected-goal: #ec4899;
+}
+
+/* Extended Map Legend */
+
+.legend span:nth-child(6)::before {
+    background: var(--trail);
+}
+
+.legend span:nth-child(7)::before {
+    background: var(--goal);
+    border-radius: 50%;
+}
+
+.legend span:nth-child(8)::before {
+    background: var(--selected-goal);
+    border-radius: 50%;
+}
+
+/* Navigation Target Panel */
+
+.goal-controls {
+    margin-top: 24px;
+    padding: 20px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.goal-controls h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    color: var(--text);
+}
+
+#selected-goal {
+    color: var(--selected-goal);
+    font-size: 14px;
+    font-weight: 600;
+    margin: 16px 0;
+}
+
+#confirm-goal {
+    width: 100%;
+    min-height: 46px;
+}
+
+#goal-message {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 20px;
+    margin-bottom: 0;
+}
+
+#occupancy-map {
+    cursor: crosshair;
+    touch-action: manipulation;
+}
+
+#navigation-message {
+    overflow-wrap: anywhere;
+}

@@ -72,6 +72,35 @@
                 <span>Unknown</span>
                 <span>Robot</span>
                 <span>A* Path</span>
+                <span>Actual Trail</span>
+                <span>Goal</span>
+                <span>Selected Goal</span>
+            </div>
+
+            <div class="goal-controls">
+
+                <h3>Navigation Target</h3>
+
+                <p class="description">
+                    Select a free area on the map and confirm
+                    the target to start autonomous navigation.
+                </p>
+
+                <p id="selected-goal">
+                    No target selected
+                </p>
+
+                <button id="confirm-goal"
+                        type="button"
+                        class="primary-button"
+                        disabled>
+                    Confirm Goal
+                </button>
+
+                <p id="goal-message" role="status">
+                    Waiting for robot readiness.
+                </p>
+
             </div>
 
         </section>
@@ -104,8 +133,23 @@
             </p>
 
             <p>
-                Front Distance:
-                <span id="distance">--</span> cm
+                Distance to Goal:
+                <span id="distance-to-goal">--</span> m
+            </p>
+
+            <p>
+                Waypoint Progress:
+                <span id="waypoint-progress">--</span>
+            </p>
+
+            <p>
+                Final Position Error:
+                <span id="final-error">--</span> cm
+            </p>
+
+            <p>
+                Navigation Message:
+                <span id="navigation-message">--</span>
             </p>
 
         </section>
@@ -247,13 +291,14 @@
 
                     <input id="robot-url"
                            type="text"
-                           placeholder="ws://192.168.1.105:81"
+                           placeholder="http://192.168.4.20:5000"
                            autocomplete="off"
                            spellcheck="false">
 
                     <small>
-                        Enter the actual WebSocket
-                        address of the robot.
+                        Enter the SENTRA Python backend address.
+                        Use localhost:5000 for local PC testing
+                        or the tracker laptop IP for hardware operation.
                     </small>
 
                 </div>
@@ -337,10 +382,12 @@
             <h2>System Information</h2>
 
             <p>Controller: ESP32-U</p>
-            <p>Wi-Fi Mode: Station (STA)</p>
-            <p>Protocol: HTTP / WebSocket / JSON</p>
+            <p>Network: SENTRA (ESP32 Access Point)</p>
+            <p>Backend: Python HTTP Server</p>
+            <p>Protocol: HTTP / JSON</p>
+            <p>Localization: Camera-Based ArUco Tracking</p>
             <p>Camera: External MJPEG Stream</p>
-            <p>Navigation: A*</p>
+            <p>Navigation: A* Path Planning</p>
 
         </section>
 

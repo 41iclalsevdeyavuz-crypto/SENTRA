@@ -32,6 +32,11 @@ export class OccupancyMap {
         this.robot = null;
         this.path = [];
 
+        // Hardware navigation data
+        this.trail = [];
+        this.goal = null;
+        this.selectedGoal = null;
+
         this.scale = 1;
         this.offsetX = 0;
         this.offsetY = 0;
@@ -123,6 +128,21 @@ export class OccupancyMap {
             : [];
     }
 
+    // Receive hardware navigation data
+    updateTrail(trailData) {
+        this.trail = Array.isArray(trailData)
+            ? trailData
+            : [];
+    }
+
+    updateGoal(goalData) {
+        this.goal = goalData ?? null;
+    }
+
+    updateSelectedGoal(goalData) {
+        this.selectedGoal = goalData ?? null;
+    }
+
 
     // ==============================================
     // 4. AUTOMATIC MAP SCALING
@@ -165,6 +185,59 @@ export class OccupancyMap {
         };
     }
 
+    // Convert physical metres to canvas coordinates
+    worldToCanvas(x, y) {
+
+        const cellSizeM = this.cellSizeCm / 100;
+
+        return {
+            x: this.offsetX + (x / cellSizeM) * this.scale,
+            y: this.offsetY + (y / cellSizeM) * this.scale
+        };
+    }
+
+    // Convert screen touch to hardware coordinates
+
+    canvasToWorld(clientX, clientY) {
+
+        const rect = this.canvas.getBoundingClientRect();
+
+        const width = this.canvas.clientWidth;
+        const height = this.canvas.clientHeight;
+
+        if (width <= 0 || height <= 0 || this.scale <= 0) {
+            return null;
+        }
+
+        const canvasX =
+            (clientX - rect.left - this.canvas.clientLeft) *
+            this.canvas.width / width;
+
+        const canvasY =
+            (clientY - rect.top - this.canvas.clientTop) *
+            this.canvas.height / height;
+
+        const gridX = (canvasX - this.offsetX) / this.scale;
+        const gridY = (canvasY - this.offsetY) / this.scale;
+
+        if (
+            gridX < 0 ||
+            gridY < 0 ||
+            gridX >= this.cols ||
+            gridY >= this.rows
+        ) {
+            return null;
+        }
+
+        const cellSizeM = this.cellSizeCm / 100;
+
+        return {
+            x: gridX * cellSizeM,
+            y: gridY * cellSizeM,
+            gridX: Math.floor(gridX),
+            gridY: Math.floor(gridY)
+        };
+    }
 
     // ==============================================
     // 6. DRAW OCCUPANCY GRID
@@ -259,6 +332,85 @@ export class OccupancyMap {
     // ==============================================
     // 8. DRAW ROBOT POSITION AND HEADING
     // ==============================================
+
+    // Draw actual robot trajectory
+
+    drawTrail() {
+
+        if (this.trail.length < 2) return;
+
+        this.ctx.save();
+
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = COLORS.trail;
+        this.ctx.lineWidth = 3;
+        this.ctx.lineJoin = "round";
+        this.ctx.lineCap = "round";
+
+        this.trail.forEach((point, index) => {
+
+            const position = this.worldToCanvas(
+                point.x,
+                point.y
+            );
+
+            if (index === 0) {
+                this.ctx.moveTo(position.x, position.y);
+            } else {
+                this.ctx.lineTo(position.x, position.y);
+            }
+        });
+
+        this.ctx.stroke();
+        this.ctx.restore();
+    }
+
+    // Draw navigation target
+
+    drawGoalMarker(goal, color) {
+
+        if (
+            !goal ||
+            !Number.isFinite(goal.x) ||
+            !Number.isFinite(goal.y)
+        ) return;
+
+        const position = this.worldToCanvas(
+            goal.x,
+            goal.y
+        );
+
+        this.ctx.save();
+
+        this.ctx.beginPath();
+
+        this.ctx.arc(
+            position.x,
+            position.y,
+            8,
+            0,
+            Math.PI * 2
+        );
+
+        this.ctx.fillStyle = color;
+        this.ctx.fill();
+
+        this.ctx.strokeStyle = "#ffffff";
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke();
+
+        this.ctx.beginPath();
+
+        this.ctx.moveTo(position.x - 4, position.y);
+        this.ctx.lineTo(position.x + 4, position.y);
+
+        this.ctx.moveTo(position.x, position.y - 4);
+        this.ctx.lineTo(position.x, position.y + 4);
+
+        this.ctx.stroke();
+
+        this.ctx.restore();
+    }
 
     drawRobot() {
 
@@ -388,8 +540,21 @@ export class OccupancyMap {
         );
 
         this.calculateScale();
+
         this.drawGrid();
         this.drawPath();
+        this.drawTrail();
+
+        this.drawGoalMarker(
+            this.goal,
+            COLORS.goal
+        );
+
+        this.drawGoalMarker(
+            this.selectedGoal,
+            COLORS.selectedGoal
+        );
+
         this.drawRobot();
     }
 }

@@ -50,6 +50,12 @@ export const COLORS = {
     blocked: "#334155",
     robot: "#38bdf8",
     path: "#f59e0b",
+
+    // Hardware navigation visualization
+    goal: "#a855f7",
+    selectedGoal: "#ec4899",
+    trail: "#16a34a",
+
     grid: "rgba(0, 0, 0, 0.08)"
 };
 
@@ -63,7 +69,7 @@ export const CONNECTION_CONFIG = {
 
     controller: "ESP32-U",
 
-    wifiMode: "STA",
+    wifiMode: "SENTRA (ESP32 Access Point)",
 
     protocol: "HTTP / WebSocket",
 

@@ -269,6 +269,17 @@ export class RobotCommunication {
 
                 } else {
 
+                    const age = Date.now() - state.updated * 1000;
+
+                    if (
+                        !Number.isFinite(state.updated) ||
+                        !Number.isFinite(age) ||
+                        age > CONNECTION_CONFIG.dataTimeoutMs
+                    ) {
+                        this.onStatus("Data Stale");
+                        return;
+                    }
+
                     const packet = this.convertHttpData(state);
 
                     const accepted = this.onData(packet);
@@ -277,14 +288,7 @@ export class RobotCommunication {
 
                         this.lastDataTime = Date.now();
 
-                        const age = Date.now() -
-                            state.updated * 1000;
-
-                        this.onStatus(
-                            age > CONNECTION_CONFIG.dataTimeoutMs
-                                ? "Data Stale"
-                                : "Connected"
-                        );
+                        this.onStatus("Connected");
                     }
                 }
 
@@ -364,7 +368,8 @@ export class RobotCommunication {
 
                 grid: m.grid.map(row =>
                     Array.from(row).map(cell =>
-                        cell === "1" ? "X" : "."
+                        String(cell) === "1" ? "X" :
+                        String(cell) === "0" ? "." : "?"
                     )
                 )
             },
@@ -384,6 +389,30 @@ export class RobotCommunication {
             path: (state.path || []).map(point =>
                 toGrid(point[0], point[1])
             ),
+
+            // Actual driven trajectory in metres
+            trail: Array.isArray(state.trail)
+                ? state.trail
+                    .filter(point =>
+                        Array.isArray(point) &&
+                        Number.isFinite(point[0]) &&
+                        Number.isFinite(point[1])
+                    )
+                    .map(point => ({
+                        x: point[0],
+                        y: point[1]
+                    }))
+                : [],
+
+            // Confirmed navigation target in metres
+            goal: state.goal &&
+                Number.isFinite(state.goal.x) &&
+                Number.isFinite(state.goal.y)
+                ? {
+                    x: state.goal.x,
+                    y: state.goal.y
+                }
+                : null,
 
             sensors: {},
 

@@ -7,7 +7,7 @@
 import { OccupancyMap } from "./map.js";
 import { RobotCommunication } from "./communication.js";
 import { RobotSimulation } from "./simulation.js";
-
+import { CONNECTION_CONFIG } from "./config.js";
 import { CameraStream } from "./camera.js";
 
 import {
@@ -33,6 +33,12 @@ let communication = null;
 let settings = loadSettings();
 
 let isSimulation = settings.simulationMode;
+let connectionStatus = "Disconnected";
+let latestHardwareState = null;
+let latestPacketTime = 0;
+
+let selectedGoal = null;
+let goalPending = false;
 
 // ==============================================
 // 2. UPDATE HTML ELEMENTS
@@ -51,8 +57,18 @@ function setText(id, value) {
 // 3. UPDATE CONNECTION STATUS
 // ==============================================
 
-function updateConnectionStatus(status) {
+    function updateConnectionStatus(status) {
+        connectionStatus = status;
 
+        if (status !== "Connected") {
+            latestHardwareState = null;
+            latestPacketTime = 0;
+            selectedGoal = null;
+
+            map.updateSelectedGoal(null);
+        }
+
+        updateGoalControls();
     const element =
         document.getElementById("connection-status");
 
@@ -99,6 +115,10 @@ function clearDashboard() {
     setText("map-height", "--");
     setText("grid-resolution", "--");
     setText("known-area", "--");
+    setText("distance-to-goal", "--");
+    setText("waypoint-progress", "--");
+    setText("final-error", "--");
+    setText("navigation-message", "--");
 }
 
 // ==============================================
@@ -205,11 +225,180 @@ function handleRobotData(data) {
     map.updateRobot(data.robot);
     map.updatePath(data.path);
 
+    map.updateTrail(data.trail);
+    map.updateGoal(data.goal);
+
+    latestHardwareState =
+        isSimulation ? null : data.hardwareState ?? null;
+
+    latestPacketTime = Date.now();
+
+    if (latestHardwareState?.status !== "waiting_goal") {
+        selectedGoal = null;
+    }
+
+    map.updateSelectedGoal(selectedGoal);
+
     map.render();
 
     updateDashboard(data);
-}
+    updateGoalControls();
+    }
 
+
+    // ==============================================
+    // HARDWARE GOAL SELECTION
+    // ==============================================
+
+    function canSelectGoal() {
+
+        return (
+            !isSimulation &&
+            connectionStatus === "Connected" &&
+            communication?.httpActive === true &&
+            latestHardwareState?.status === "waiting_goal" &&
+            Date.now() - latestPacketTime <
+                CONNECTION_CONFIG.dataTimeoutMs &&
+            !goalPending
+        );
+    }
+
+    function isFreeGoal(goal) {
+
+        if (!goal || !latestHardwareState?.map) {
+            return false;
+        }
+
+        const hardwareMap = latestHardwareState.map;
+
+        return (
+            goal.x >= 0 &&
+            goal.y >= 0 &&
+            goal.x < hardwareMap.width_m &&
+            goal.y < hardwareMap.height_m &&
+            map.grid[goal.gridY]?.[goal.gridX] === "."
+        );
+    }
+
+    function updateGoalControls() {
+
+        const button =
+            document.getElementById("confirm-goal");
+
+        if (button) {
+            button.disabled =
+                !canSelectGoal() ||
+                !isFreeGoal(selectedGoal);
+        }
+
+        setText(
+            "selected-goal",
+            selectedGoal
+                ? `X: ${selectedGoal.x.toFixed(2)} m | Y: ${selectedGoal.y.toFixed(2)} m`
+                : "No target selected"
+        );
+    }
+
+    function initializeGoalControls() {
+
+        map.canvas.addEventListener("click", event => {
+
+            if (!canSelectGoal()) {
+
+                setText(
+                    "goal-message",
+                    "Wait until the robot is ready."
+                );
+
+                return;
+            }
+
+            const goal = map.canvasToWorld(
+                event.clientX,
+                event.clientY
+            );
+
+            if (!isFreeGoal(goal)) {
+
+                selectedGoal = null;
+                map.updateSelectedGoal(null);
+                map.render();
+                updateGoalControls();
+
+                setText(
+                    "goal-message",
+                    "Select a free area inside the map."
+                );
+
+                return;
+            }
+
+            selectedGoal = goal;
+
+            map.updateSelectedGoal(selectedGoal);
+            map.render();
+
+            setText(
+                "goal-message",
+                "Check the target and confirm navigation."
+            );
+
+            updateGoalControls();
+        });
+
+        document.getElementById("confirm-goal")
+            ?.addEventListener("click", async () => {
+
+                if (
+                    !canSelectGoal() ||
+                    !isFreeGoal(selectedGoal)
+                ) return;
+
+                const goal = { ...selectedGoal };
+                const source = communication;
+
+                goalPending = true;
+                updateGoalControls();
+
+                try {
+
+                    await source.sendGoal(goal.x, goal.y);
+
+                    if (communication !== source) return;
+
+                    selectedGoal = null;
+                    map.updateSelectedGoal(null);
+
+                    setText(
+                        "goal-message",
+                        "Goal sent. Waiting for navigation."
+                    );
+
+                } catch (error) {
+
+                    setText(
+                        "goal-message",
+                        "Goal delivery uncertain. Check robot status."
+                    );
+
+                    selectedGoal = null;
+                    map.updateSelectedGoal(null);
+
+                } finally {
+
+                    goalPending = false;
+
+                    if (
+                        communication === source &&
+                        connectionStatus === "Connected"
+                    ) {
+                        map.render();
+                    }
+
+                    updateGoalControls();
+                }
+            });
+    }
 // ==============================================
 // 8. FORMAT SENSOR AND POSITION VALUES
 // ==============================================
@@ -255,6 +444,30 @@ function updateDashboard(data) {
 
     const robot = data.robot;
     const sensors = data.sensors ?? {};
+    const hardware = data.hardwareState;
+
+    setText(
+        "distance-to-goal",
+        formatValue(hardware?.distance_to_goal_m, 2)
+    );
+
+    setText(
+        "waypoint-progress",
+        Number.isFinite(hardware?.waypoint) &&
+        Number.isFinite(hardware?.waypoints)
+            ? `${hardware.waypoint} / ${hardware.waypoints}`
+            : "--"
+    );
+
+    setText(
+        "final-error",
+        formatValue(hardware?.final_error_cm, 1)
+    );
+
+    setText(
+        "navigation-message",
+        hardware?.message ?? "--"
+    );
 
     const statistics = map.getStatistics();
 
@@ -687,6 +900,8 @@ function init() {
     initializeRobotControls();
 
     initializeCameraControls();
+
+    initializeGoalControls();
 
     applyOperationMode();
 
