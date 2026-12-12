@@ -21,10 +21,11 @@ REACHED_M       = 0.06      # waypoint counts as reached within 6 cm
 TURN_TOL_DEG    = 8         # only correct heading if it is off by more than this
 MAX_LEG_M       = 0.40      # drive at most 40 cm before checking position again
 MAX_TRIES       = 8         # correction attempts per waypoint
+LOST_FRAMES     = 6         # camera frames without the marker before the run is stopped (safety)
 LOG_FILE        = "sentra_run_log.csv"
 TURN_SIGN       = -1        # from --calibrate (-1 = turns come out reversed)
-TURN_GAIN_POS   = 0.57      # from --calibrate: gain for '+' turn commands (one wheel)
-TURN_GAIN_NEG   = 1.07      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
+TURN_GAIN_POS   = 1.36      # from --calibrate: gain for '+' turn commands (one wheel)
+TURN_GAIN_NEG   = 1.36      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
 HEADING_OFFSET  = 0         # from --calibrate: 180 if the robot drives towards the marker's BACK
 
 DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
@@ -128,7 +129,7 @@ def main():
                  "safe": ["".join("1" if v else "0" for v in row) for row in safe]},
                 cv2.imencode(".png", view)[1].tobytes())
 
-    state = {"pose": pose_from(det), "cam": img, "det": det}
+    state = {"pose": pose_from(det), "cam": img, "det": det, "seen": True}
     trail, wp_i = [], 0
     def pub_robot(goal_px=None):
         x, y, h = map(float, state["pose"])
@@ -139,6 +140,7 @@ def main():
     def refresh(goal_px=None, planned=None):
         """Grab a frame, update the measured pose, redraw. Returns True if the marker was seen."""
         frame = grab(); d = detect(frame)
+        state["seen"] = d is not None
         if d is not None:
             state["pose"], state["det"] = pose_from(d), d
             if planned is not None: trail.append(state["pose"][:2])
@@ -216,10 +218,14 @@ def main():
                         round(h, 1), round(wp[0] / px_per_m, 3), round(wp[1] / px_per_m, 3), kind, val])
 
         print("Robot status:", sp.get("/status"))
+        lost = False
         for wp_i, wp in enumerate(wps):
             app.update(waypoint=wp_i + 1)
             for _ in range(MAX_TRIES):
-                refresh(goal_px, planned)
+                # never move on an old position: need a fresh sighting of the marker first
+                if not any(refresh(goal_px, planned) for _ in range(LOST_FRAMES)):
+                    lost = True
+                    break
                 x, y, h = state["pose"]
                 d_m = math.dist((x, y), wp) / px_per_m
                 if d_m < REACHED_M:
@@ -233,7 +239,17 @@ def main():
                 cm = round(min(d_m, MAX_LEG_M) * 100)
                 sp.send_cmd(f"/go?ms={int(cm / sp.CM_PER_SEC * 1000)}"); record("go", cm, wp)
                 print(f"  wp {wp_i + 1}: go {cm} cm  (was {d_m * 100:.0f} cm away)"); wait_done()
+            if lost:
+                break
             record("reached", 0, wp)
+
+        if lost:
+            sp.send_cmd("/cmd?c=x")                       # make sure the robot is stopped
+            msg = "Robot lost - it left the camera view (or the marker is hidden). Run stopped."
+            print(msg); app.update(status="error", message=msg)
+            time.sleep(2)
+            if a.goal or a.sim: return
+            continue
 
         refresh(goal_px, planned)
         x, y, _ = state["pose"]
@@ -322,8 +338,11 @@ def show(view, cam, state, planned, trail, px_per_m, wp_i, final_err=None):
     cv2.rectangle(m, (0, 0), (20 + 14 * len(txt), 40), (255, 255, 255), -1)
     cv2.putText(m, txt, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
     c = cam.copy()
-    if state["det"] is not None:
+    if state.get("seen", True) and state["det"] is not None:
         cv2.polylines(c, [state["det"][4].astype(np.int32)], True, (0, 255, 0), 3)
+    else:
+        cv2.rectangle(c, (0, 0), (c.shape[1], 46), (0, 0, 200), -1)
+        cv2.putText(c, "ROBOT NOT VISIBLE", (10, 33), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
     out = np.hstack([c, m])
     cv2.imshow("SENTRA live", out)
     return out
