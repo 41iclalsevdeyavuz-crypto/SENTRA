@@ -21,7 +21,7 @@ int   TURN_SPEED = 180;     // pivot-turn speed (18650 batteries are strong - 25
 bool  USE_IMU    = false;   // false = turns by time; true = turns by IMU angle
 float MS_PER_DEG = 10.0;    // time-based turns: ms per degree (calibrate: old x 90 / real angle)
 int   RAMP_MS    = 250;     // soft start: motors speed up over this time (stops current spikes)
-int   TRIM       = 25;       // straight-line balance: + = left wheel faster, - = right wheel faster (test with /trim?v=)
+int   TRIM       = 20;       // straight-line balance: + = left wheel faster, - = right wheel faster (test with /trim?v=)
 float SIGN       = 1;       // IMU only: set to -1 if IMU turns never stop
 
 // ---------------- state ----------------
