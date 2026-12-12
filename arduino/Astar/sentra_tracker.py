@@ -23,8 +23,8 @@ MAX_LEG_M       = 0.40      # drive at most 40 cm before checking position again
 MAX_TRIES       = 8         # correction attempts per waypoint
 LOG_FILE        = "sentra_run_log.csv"
 TURN_SIGN       = -1        # from --calibrate (-1 = turns come out reversed)
-TURN_GAIN_POS   = 1.36      # from --calibrate: gain for '+' turn commands (one wheel)
-TURN_GAIN_NEG   = 1.36      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
+TURN_GAIN_POS   = 0.57      # from --calibrate: gain for '+' turn commands (one wheel)
+TURN_GAIN_NEG   = 1.07      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
 HEADING_OFFSET  = 0         # from --calibrate: 180 if the robot drives towards the marker's BACK
 
 DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
