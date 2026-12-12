@@ -3,106 +3,52 @@
 
 ### Sensor-Based Autonomous Exploration and Mapping
 
-SENTRA is an autonomous mobile robotics project designed to explore unknown indoor environments, detect obstacles, generate occupancy grid maps, and plan collision-free navigation paths.
+SENTRA is a mobile robot system that maps an indoor area, plans a collision-free route with the A* algorithm, and drives the robot to a goal selected on a phone, correcting its path from live camera measurements.
 
-The project investigates sensor-based navigation in simulated post-disaster environments through the integration of embedded systems, robotics, localization, mapping, and autonomous path planning.
+The project targets simulated post-disaster environments and integrates embedded control, computer vision, path planning, wireless communication and a companion Android application.
 
 Developed as part of the EEE309 Software–Hardware Integration course at Kadir Has University.
 
-**Project Status:** Under Active Development
+**Project Status:** Working prototype — experimental evaluation in progress
 
 ---
 
-## Project Objectives
+## How It Works
 
-- Autonomous exploration of unknown indoor environments.
-- Real-time obstacle detection and avoidance.
-- Robot pose estimation using wheel encoders and IMU measurements.
-- Generation of a 2D occupancy grid map.
-- Autonomous path planning using the A* algorithm.
-- Motion control for planned path execution.
-- Wireless transmission of mapping and navigation data.
-- Experimental evaluation of system performance.
+1. **Mapping** — An overhead smartphone camera (IP Webcam) captures the arena. The image is converted into an occupancy grid (5 cm cells); obstacles are detected relative to the local floor brightness, so uneven lighting is not mistaken for obstacles. Obstacles are inflated by the robot radius for safety.
+2. **Localization** — An ArUco marker (ID 0, 80 mm) on the robot gives its absolute position and heading in every camera frame. The marker also sets the map scale (pixels per metre).
+3. **Path planning** — A* (8-connected, Euclidean heuristic, no corner cutting) finds the shortest safe route; the route is simplified into straight legs by line-of-sight smoothing.
+4. **Closed-loop driving** — The laptop sends short turn / drive commands to the robot over Wi-Fi, re-measures the robot's real pose from the camera after every move, and corrects until each waypoint is reached.
+5. **Companion app** — The laptop publishes live data (map, robot pose, planned route, driven trail, status) as JSON. The SENTRA Android app displays it and lets the user select a goal on the map.
+6. **Data logging** — Every run is logged to CSV (time, position, heading, target, command) together with a result image of the planned vs. actual path.
 
----
+```text
+ Camera phone ──photos──►  LAPTOP (Python)  ──turn / go──►  ESP32 robot
+ (IP Webcam)               map · ArUco · A*  ◄──status─────  (motors)
+                           tracking · logging
+                                 ▲   │ JSON (HTTP, port 5000)
+                          goal   │   ▼
+                            SENTRA Android app
+```
 
-## System Architecture
-
-<p align="center">
-  <img src="docs/diagrams/system_architecture.png" width="850" alt="SENTRA System Architecture">
-</p>
-
-The proposed system architecture consists of five main components:
-
-- Sensor and perception system
-- Localization and mapping
-- Path planning and autonomous navigation
-- Motor control and actuation
-- Wireless communication and companion application
-
-The architecture represents the intended system design and is subject to revision throughout development and testing.
+All devices communicate over the **SENTRA** Wi-Fi network created by the ESP32 (access point, 192.168.4.1).
 
 ---
 
-## Exploration Concept
-
-<p align="center">
-  <img src="docs/diagrams/exploration_concept.png" width="650" alt="SENTRA Exploration Concept">
-</p>
-
-SENTRA aims to explore an unknown environment while identifying obstacles and constructing a representation of its surroundings.
-
-The generated occupancy grid will distinguish between free, occupied, and unexplored areas. The robot will use this information to support navigation and path planning between selected locations.
-
----
-
-## Software Development
-
-SENTRA builds upon the initial robotics simulation framework developed in the ARES project.
-
-The inherited codebase provides a foundation for reactive navigation, finite state machine logic, distance sensing, motor control, and basic grid representation.
-
-The software is being reorganized into independent modules to improve maintainability, testability, and hardware–software integration.
-
-### Current Development Status
-
-- [x] Initial simulation framework
-- [x] Baseline finite state machine
-- [x] Predefined distance data handling
-- [x] Basic motor action abstraction
-- [x] Basic expandable grid representation
-- [x] State machine modularization
-- [ ] Complete modular software architecture
-- [ ] Virtual environment and sensor simulation
-- [ ] Differential drive motion model
-- [ ] Encoder-based odometry
-- [ ] IMU-assisted localization
-- [ ] Sensor-based occupancy grid mapping
-- [ ] A* path planning
-- [ ] Path following and replanning
-- [ ] Safety and mission management
-- [ ] Wireless communication
-- [ ] Companion application
-- [ ] Hardware integration and validation
-
----
-
-## Hardware Architecture
+## Hardware
 
 | Component | Purpose |
 |---|---|
-| Main Controller | Embedded processing and system coordination |
-| HC-SR04 | Distance measurement and obstacle detection |
-| SG90 Servo | Angular distance scanning |
-| Wheel Encoders | Wheel motion measurement and odometry |
-| IMU | Orientation estimation |
-| DC Motors | Differential drive locomotion |
-| L298N | Motor control |
-| 2WD Chassis + Caster | Mobile robot platform |
-| Camera | Additional visual context |
-| Power Supply | System power distribution |
+| ESP32-U (external 2.4 GHz antenna) | Robot controller, Wi-Fi access point, HTTP command server |
+| L298N | Dual H-bridge motor driver |
+| 2 × DC gear motors (TT) + caster | Differential-drive platform (2WD acrylic chassis) |
+| 2 × 18650 Li-ion (7.4 V) | Motor power |
+| USB power bank | Separate ESP32 power (avoids motor-induced brownouts) |
+| Smartphone (IP Webcam) | Overhead camera for mapping and localization |
+| ArUco marker on a 3D-printed cover | Robot pose measurement |
+| Laptop | Image processing, A*, tracking, data logging, app server |
 
-The final hardware configuration will be determined through component selection, calibration, and experimental testing.
+An MPU-6050 IMU was tested (heading and gyro integration work on the bench) but is disabled in the final system: gyro drift and vibration made it less reliable than the absolute heading measured by the overhead camera.
 
 ---
 
@@ -110,83 +56,91 @@ The final hardware configuration will be determined through component selection,
 
 ```text
 SENTRA/
-├── docs/
-│   ├── architecture/
-│   ├── diagrams/
-│   └── reports/
-├── firmware/
-├── include/
-├── simulation/
-├── src/
-├── tests/
-├── visualization/
-├── .gitignore
-├── LICENSE
+├── arduino/
+│   ├── Astar/                    ← final system
+│   │   ├── sentra_robot/sentra_robot.ino   ESP32 firmware (Wi-Fi AP, /turn /go /status)
+│   │   ├── sentra_tracker.py     camera tracking + closed-loop navigation (main program)
+│   │   ├── sentra_planner.py     image → occupancy grid, path smoothing, robot HTTP helpers
+│   │   ├── astar_planner.py      A* / Dijkstra on an occupancy grid
+│   │   └── sentra_server.py      JSON API for the app (port 5000)
+│   ├── IMU/                      IMU bench tests
+│   ├── MOVEMENT + IMU/           motor + IMU integration test
+│   └── sentra_wifi_control/      first Wi-Fi remote-control version
+├── docs/                         proposal, diagrams, reports
+├── include/, src/                initial C++ simulation framework (derived from ARES)
+├── images/, media/
 └── README.md
 ```
 
-| Directory | Description |
-|---|---|
-| docs/ | Technical documentation, architecture diagrams and project reports |
-| firmware/ | Embedded software and hardware integration |
-| include/ | C++ header files |
-| simulation/ | Virtual environment and robot simulation |
-| src/ | Core C++ software modules |
-| tests/ | Software and system validation |
-| visualization/ | Mapping, navigation and sensor data visualization |
-
-The repository structure is being established progressively as individual modules are developed.
+The Android application is on the **`app`** branch (release v0.2.0).
 
 ---
 
-## Development Roadmap
+## Running the System
 
-| Phase | Description | Status |
-|---|---|---|
-| Phase A | Project foundation and modular architecture | In Progress |
-| Phase B | Virtual environment and robot simulation | Planned |
-| Phase C | Sensor integration and calibration | Planned |
-| Phase D | Localization and occupancy grid mapping | Planned |
-| Phase E | Path planning and motion control | Planned |
-| Phase F | Communication and visualization | Planned |
-| Phase G | System integration and experimental validation | Planned |
-
----
-
-## Build and Run
-
-The current simulation is implemented in C++ and requires a compiler with C++17 support.
-
-From the repository root, compile the source files:
+**Requirements:** Python 3 with `numpy` and `opencv-python`, Arduino IDE with the ESP32 board package.
 
 ```bash
-g++ -std=c++17 -Iinclude src/*.cpp -o sentra.exe
+pip install numpy opencv-python matplotlib
 ```
 
-On Windows, run the simulation:
+1. **Robot** — upload `arduino/Astar/sentra_robot/sentra_robot.ino` (board: ESP32 Dev Module). It creates the Wi-Fi network `SENTRA`; the control page is at `http://192.168.4.1`.
+2. **Network** — connect the laptop (fixed IP `192.168.4.20`), the camera phone and the app phone to `SENTRA`. Start IP Webcam on the camera phone and mount it above the arena.
+3. **Calibrate once:**
+   ```bash
+   cd arduino/Astar
+   python sentra_tracker.py --calibrate
+   ```
+   Copy the printed `HEADING_OFFSET`, `TURN_SIGN`, `TURN_GAIN` into `sentra_tracker.py`, and set `CM_PER_SEC` (measured with `http://192.168.4.1/go?ms=2000`) in `sentra_planner.py`.
+4. **Run:**
+   ```bash
+   python sentra_tracker.py
+   ```
+   Select a goal by clicking the map on the laptop or tapping it in the app. Each run is saved as `sentra_runN_log.csv` and `sentra_runN_result.png`.
 
-```powershell
-.\sentra.exe
-```
+**Simulation (no hardware):** `python sentra_tracker.py --sim` runs the full pipeline with a simulated camera and robot, including the app API.
 
-The current simulation uses predefined sensor measurements and console-based motor actions. A virtual environment and physical robot model will be introduced in subsequent development phases.
+---
+
+## App Interface (JSON over HTTP)
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/state` | Live state: `status`, `message`, `robot {x, y, heading}`, `goal`, `path`, `trail`, `distance_to_goal_m`, `waypoint`, `waypoints`, `final_error_cm`, `map {width_m, height_m, cell_m, rows, cols, grid, safe}`, `updated`, `server_time` |
+| `GET /api/map.png` | Obstacle map image |
+| `POST /api/goal` | `{"x": 1.2, "y": 0.8}` (metres) — start navigation to this goal |
+| `GET /` | Built-in test page (live map, tap to set a goal) |
+
+Coordinates are in metres from the top-left of the camera view (x right, y down); heading is in degrees, 0° = right, counter-clockwise positive.
+
+---
+
+## Development Status
+
+- [x] ESP32 motor control and Wi-Fi command interface
+- [x] Battery power stage (18650) and brownout fixes (soft start, separate logic supply)
+- [x] Camera-based occupancy grid mapping
+- [x] ArUco-based localization
+- [x] A* path planning with path smoothing
+- [x] Closed-loop path following with camera feedback
+- [x] Run data logging (CSV + result images)
+- [x] JSON API and Android companion app
+- [x] 3D-printed cover with marker mount
+- [ ] Repeated test runs and accuracy evaluation
+- [ ] Final report and demonstration
 
 ---
 
 ## Testing and Validation
 
-The system will be evaluated through controlled experiments focusing on:
+Planned measurements (controlled indoor arena):
 
-- Obstacle detection accuracy
-- Localization and odometry error
-- Mapping accuracy
-- Navigation success rate
-- Collision avoidance performance
-- Path execution accuracy
-- Communication latency
-- System reliability and repeatability
+- Final distance to goal per run
+- Planned vs. actual path deviation
+- Run time and number of corrections
+- Success rate over repeated routes
 
-Experiments will be conducted in controlled indoor environments rather than actual disaster sites.
+Experiments are conducted in controlled indoor environments rather than actual disaster sites.
 
 ---
 
@@ -195,22 +149,6 @@ Experiments will be conducted in controlled indoor environments rather than actu
 - [Project Proposal](docs/reports/SENTRA_Project_Proposal.pdf)
 - [System Architecture](docs/diagrams/system_architecture.png)
 - [Exploration Concept](docs/diagrams/exploration_concept.png)
-- [Architecture Documentation](docs/architecture/)
-
----
-
-## Technical Domains
-
-- Embedded Systems
-- Autonomous Robotics
-- Sensor Fusion
-- Localization and Odometry
-- Occupancy Grid Mapping
-- Differential Drive Kinematics
-- Path Planning
-- Finite State Machines
-- Hardware–Software Integration
-- C++
 
 ---
 
@@ -222,11 +160,17 @@ Experiments will be conducted in controlled indoor environments rather than actu
 
 **Project:** SENTRA — Sensor-Based Autonomous Exploration and Mapping
 
+**Team:** Moustafa Al Houssari · Iclal Sevde Yavuz · Sara Zor
+
+**Instructor:** Dr. Akhtar Saeed
+
+AI assistance (Claude, Anthropic) was used during development of parts of the code and documentation.
+
 ---
 
 ## Acknowledgments
 
-The initial simulation framework is derived from the ARES robotics project and is being adapted and extended to meet SENTRA's system requirements.
+The initial C++ simulation framework (`include/`, `src/`) is derived from the ARES robotics project.
 
 ---
 

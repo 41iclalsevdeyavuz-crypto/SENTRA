@@ -68,3 +68,13 @@ vcpkg_installed/
 Testing/
 .cache/
 .vscode/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# SENTRA run outputs (copy the ones you want for the report into docs/)
+sentra_run*_log.csv
+sentra_run*_result.png

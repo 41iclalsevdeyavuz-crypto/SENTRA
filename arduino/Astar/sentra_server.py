@@ -26,7 +26,7 @@ STATE = {
     "path_length_m": None,
     "final_error_cm": None,
     "map": None,                   # {"width_m","height_m","cell_m","rows","cols","grid":["0010..",...]}
-    "updated": 0,
+    "updated": 0,                  # server clock when the data last changed (compare with "server_time")
 }
 _map_png = b""
 _goal_request = None
@@ -103,7 +103,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/state":
-            with _lock: body = json.dumps(STATE, default=_num).encode()
+            with _lock: body = json.dumps({**STATE, "server_time": round(time.time(), 2)}, default=_num).encode()
             self._send(200, body, "application/json")
         elif path == "/api/map.png":
             with _lock: png = _map_png
