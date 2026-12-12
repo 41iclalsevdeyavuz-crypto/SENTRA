@@ -269,7 +269,9 @@ export class RobotCommunication {
 
                 } else {
 
-                    const age = Date.now() - state.updated * 1000;
+                    // Use the laptop's own clock for both times, so a wrong phone clock
+                    // cannot make fresh data look stale.
+                    const age = ((state.server_time ?? Date.now() / 1000) - state.updated) * 1000;
 
                     if (
                         !Number.isFinite(state.updated) ||

@@ -276,7 +276,9 @@ function handleRobotData(data) {
             goal.y >= 0 &&
             goal.x < hardwareMap.width_m &&
             goal.y < hardwareMap.height_m &&
-            map.grid[goal.gridY]?.[goal.gridX] === "."
+            map.grid[goal.gridY]?.[goal.gridX] === "." &&
+            // also reject the grey safety margin around obstacles
+            hardwareMap.safe?.[goal.gridY]?.[goal.gridX] !== "1"
         );
     }
 
