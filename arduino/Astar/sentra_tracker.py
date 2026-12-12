@@ -24,7 +24,7 @@ MAX_TRIES       = 8         # correction attempts per waypoint
 LOST_FRAMES     = 6         # camera frames without the marker before the run is stopped (safety)
 LOG_FILE        = "sentra_run_log.csv"
 TURN_SIGN       = -1        # from --calibrate (-1 = turns come out reversed)
-TURN_GAIN_POS   = 1.06      # from --calibrate: gain for '+' turn commands (one wheel)
+TURN_GAIN_POS   = 1.57      # from --calibrate: gain for '+' turn commands (one wheel)
 TURN_GAIN_NEG   = 0.97      # from --calibrate: gain for '-' turn commands (other wheel)
 HEADING_OFFSET  = 0         # from --calibrate: 180 if the robot drives towards the marker's BACK
 
