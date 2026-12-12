@@ -24,7 +24,7 @@ MAX_TRIES       = 8         # correction attempts per waypoint
 LOG_FILE        = "sentra_run_log.csv"
 TURN_SIGN       = 1         # set to -1 if --calibrate says the camera sees turns reversed
 TURN_GAIN       = 1.0       # multiply turn commands (from --calibrate)
-HEADING_OFFSET  = 0         # 180 if the robot drives towards the marker's BACK (from --calibrate)
+HEADING_OFFSET  = 180         # 180 if the robot drives towards the marker's BACK (from --calibrate)
 
 DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
 DETECTOR = cv2.aruco.ArucoDetector(DICT)
