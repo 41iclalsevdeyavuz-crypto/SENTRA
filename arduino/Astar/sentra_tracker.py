@@ -302,7 +302,7 @@ def calibrate():
           f"({'drifts LEFT' if curve > 3 else 'drifts RIGHT' if curve < -3 else 'straight - good'})")
     # 2) turn test - each command direction is measured separately (they can differ)
     ratios = {1: [], -1: []}
-    for cmd in (90, -90, 90, -90):
+    for cmd in (45, -45, 45, -45):           # 45 deg: even a 2x over-turn stays < 180, so the sign can't flip
         _, _, ha = fresh_pose()
         sp.send_cmd(f"/turn?deg={cmd}"); wait_idle()
         _, _, hb = fresh_pose()
