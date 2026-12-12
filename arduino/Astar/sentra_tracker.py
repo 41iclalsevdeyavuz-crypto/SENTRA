@@ -22,9 +22,10 @@ TURN_TOL_DEG    = 8         # only correct heading if it is off by more than thi
 MAX_LEG_M       = 0.40      # drive at most 40 cm before checking position again
 MAX_TRIES       = 8         # correction attempts per waypoint
 LOG_FILE        = "sentra_run_log.csv"
-TURN_SIGN       = 1         # set to -1 if --calibrate says the camera sees turns reversed
-TURN_GAIN       = 1.0       # multiply turn commands (from --calibrate)
-HEADING_OFFSET  = 0         # 180 if the robot drives towards the marker's BACK (from --calibrate)
+TURN_SIGN       = -1        # from --calibrate (-1 = turns come out reversed)
+TURN_GAIN_POS   = 1.36      # from --calibrate: gain for '+' turn commands (one wheel)
+TURN_GAIN_NEG   = 1.36      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
+HEADING_OFFSET  = 0         # from --calibrate: 180 if the robot drives towards the marker's BACK
 
 DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
 DETECTOR = cv2.aruco.ArucoDetector(DICT)
@@ -76,7 +77,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--goal", help="x,y in pixels (skip clicking)")
     ap.add_argument("--sim", action="store_true", help="simulated camera + robot")
-    ap.add_argument("--calibrate", action="store_true", help="test turns and print TURN_SIGN / TURN_GAIN")
+    ap.add_argument("--calibrate", action="store_true", help="test driving + turns and print HEADING_OFFSET, TURN_SIGN, TURN_GAIN_POS/NEG")
     ap.add_argument("--no-app", action="store_true", help="do not start the web API for the phone app")
     a = ap.parse_args()
     global grab
@@ -225,7 +226,8 @@ def main():
                     break
                 err = wrap(math.degrees(math.atan2(-(wp[1] - y), wp[0] - x)) - h)
                 if abs(err) > TURN_TOL_DEG:
-                    cmd = round(err * TURN_GAIN * TURN_SIGN)
+                    cmd = err * TURN_SIGN
+                    cmd = round(cmd * (TURN_GAIN_POS if cmd > 0 else TURN_GAIN_NEG))
                     sp.send_cmd(f"/turn?deg={cmd}"); record("turn", cmd, wp)
                     print(f"  wp {wp_i + 1}: turn {err:+.0f} deg"); wait_done(); continue
                 cm = round(min(d_m, MAX_LEG_M) * 100)
@@ -278,24 +280,29 @@ def calibrate():
     diff = wrap(drive_dir - h0)
     offset = HEADING_OFFSET + (180 if abs(diff) > 90 else 0)
     print(f"  drive test: robot drove {diff:+.0f} deg from the marker's FRONT direction")
-    # 2) turn test
-    results = []
+    # 2) turn test - each command direction is measured separately (they can differ)
+    ratios = {1: [], -1: []}
     for cmd in (90, -90, 90, -90):
         _, _, ha = fresh_pose()
         sp.send_cmd(f"/turn?deg={cmd}"); wait_idle()
         _, _, hb = fresh_pose()
         seen = wrap(hb - ha)
-        results.append(seen / cmd)
+        ratios[1 if cmd > 0 else -1].append(seen / cmd)
         print(f"  asked {cmd:+d} deg -> camera saw {seen:+.0f} deg")
-    ratio = sum(results) / len(results)
+    rp, rn = (sum(ratios[k]) / len(ratios[k]) for k in (1, -1))
+    sign = 1 if (rp + rn) > 0 else -1
     print()
-    print("Put these 3 lines at the top of sentra_tracker.py:")
+    print("Put these lines at the top of sentra_tracker.py:")
     print(f"HEADING_OFFSET  = {offset % 360}")
-    if abs(ratio) < 0.2:
-        print("(turns: the robot hardly turned - raise TURN_SPEED in sentra_robot.ino, then calibrate again)")
-    else:
-        print(f"TURN_SIGN       = {1 if ratio > 0 else -1}")
-        print(f"TURN_GAIN       = {1 / abs(ratio):.2f}")
+    print(f"TURN_SIGN       = {sign}")
+    for name, r in (("TURN_GAIN_POS", rp), ("TURN_GAIN_NEG", rn)):
+        if abs(r) < 0.3:
+            print(f"{name:15} = ?    # this direction hardly turned (saw {abs(r)*100:.0f}% of the command):"
+                  " check the ESP32 cable is not pulling, the wheel/caster, and the battery")
+        else:
+            print(f"{name:15} = {1 / abs(r):.2f}")
+    if abs(abs(rp) - abs(rn)) > 0.3 and min(abs(rp), abs(rn)) >= 0.3:
+        print("Note: the two turn directions are very different - check for a dragging cable or a weak wheel.")
 
 # ---------------- drawing ----------------
 def draw_robot(f, x, y, h, px_per_m, col=(0, 200, 255)):
