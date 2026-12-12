@@ -1,6 +1,7 @@
 // EEE309 SENTRA - ESP32 robot: phone buttons + route commands from the laptop
 // Wi-Fi network "SENTRA" (password sentra123), control page at http://192.168.4.1
 // Commands:  /turn?deg=X  (+ = left)   /go?ms=X  (drive straight)   /status -> busy/idle
+//            /trim?v=X  (straight-line balance, try -40..40; put the best value in TRIM below)
 // Turns are PIVOT turns (one wheel drives, the other stops) - they need much less force,
 // so they work even on 4x AA batteries.
 #include <WiFi.h>
@@ -20,6 +21,7 @@ int   TURN_SPEED = 180;     // pivot-turn speed (18650 batteries are strong - 25
 bool  USE_IMU    = false;   // false = turns by time; true = turns by IMU angle
 float MS_PER_DEG = 10.0;    // time-based turns: ms per degree (calibrate: old x 90 / real angle)
 int   RAMP_MS    = 250;     // soft start: motors speed up over this time (stops current spikes)
+int   TRIM       = 0;       // straight-line balance: + = left wheel faster, - = right wheel faster (test with /trim?v=)
 float SIGN       = 1;       // IMU only: set to -1 if IMU turns never stop
 
 // ---------------- state ----------------
@@ -127,6 +129,8 @@ void setup() {
   server.on("/turn",   []() { startTurn(server.arg("deg").toFloat()); server.send(200, "text/plain", "ok"); });
   server.on("/go",     []() { target = yaw; moveStart = millis(); goUntil = millis() + server.arg("ms").toInt(); mode = 'g';
                               server.send(200, "text/plain", "ok"); });
+  server.on("/trim",   []() { if (server.hasArg("v")) TRIM = constrain(server.arg("v").toInt(), -80, 80);
+                              server.send(200, "text/plain", "TRIM=" + String(TRIM)); });
   server.on("/status", []() { server.send(200, "text/plain", (mode == 't' || mode == 'g') ? "busy" : "idle"); });
   server.begin();
 }
@@ -143,11 +147,11 @@ void loop() {
     if (mode == 'g' && millis() > goUntil) { drive(0, 0); mode = 'x'; }
     else {
       int c = USE_IMU ? constrain(4 * err, -60, 60) : 0;
-      drive(ramp(base - c), ramp(base + c));
+      drive(ramp(base - c + TRIM), ramp(base + c - TRIM));
     }
   }
   else if (mode == 's') {
-    drive(-ramp(base), -ramp(base));
+    drive(-ramp(base + TRIM), -ramp(base - TRIM));
   }
   else if (mode == 't' && !USE_IMU) {                        // pivot turn by time
     if (millis() > turnUntil) { drive(0, 0); mode = 'x'; }
