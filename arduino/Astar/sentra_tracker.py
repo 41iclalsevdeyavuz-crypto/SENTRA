@@ -19,13 +19,13 @@ MARKER_OFFSET_M = 0.0       # marker centre is this far IN FRONT of the wheel ax
 ROBOT_MASK_M    = 0.15      # area around the robot ignored when building the obstacle map
 REACHED_M       = 0.06      # waypoint counts as reached within 6 cm
 TURN_TOL_DEG    = 8         # only correct heading if it is off by more than this
-MAX_LEG_M       = 0.40      # drive at most 40 cm before checking position again
+MAX_LEG_M       = 0.25      # drive at most 25 cm before checking position again (shorter = straighter path)
 MAX_TRIES       = 8         # correction attempts per waypoint
 LOST_FRAMES     = 6         # camera frames without the marker before the run is stopped (safety)
 LOG_FILE        = "sentra_run_log.csv"
 TURN_SIGN       = -1        # from --calibrate (-1 = turns come out reversed)
-TURN_GAIN_POS   = 1.36      # from --calibrate: gain for '+' turn commands (one wheel)
-TURN_GAIN_NEG   = 1.36      # from --calibrate: gain for '-' turn commands (other wheel) - recalibrate untethered!
+TURN_GAIN_POS   = 1.06      # from --calibrate: gain for '+' turn commands (one wheel)
+TURN_GAIN_NEG   = 0.97      # from --calibrate: gain for '-' turn commands (other wheel)
 HEADING_OFFSET  = 0         # from --calibrate: 180 if the robot drives towards the marker's BACK
 
 DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
@@ -293,9 +293,13 @@ def calibrate():
     if moved < 5:
         print("The robot hardly moved forward. Check batteries / wheels on the floor."); return
     drive_dir = math.degrees(math.atan2(-(y1 - y0), x1 - x0))
+    _, _, h1 = fresh_pose()
+    curve = wrap(h1 - h0)
     diff = wrap(drive_dir - h0)
     offset = HEADING_OFFSET + (180 if abs(diff) > 90 else 0)
     print(f"  drive test: robot drove {diff:+.0f} deg from the marker's FRONT direction")
+    print(f"  straight-line test: heading changed {curve:+.0f} deg during a 1 s drive "
+          f"({'drifts LEFT' if curve > 3 else 'drifts RIGHT' if curve < -3 else 'straight - good'})")
     # 2) turn test - each command direction is measured separately (they can differ)
     ratios = {1: [], -1: []}
     for cmd in (90, -90, 90, -90):
@@ -317,6 +321,9 @@ def calibrate():
                   " check the ESP32 cable is not pulling, the wheel/caster, and the battery")
         else:
             print(f"{name:15} = {1 / abs(r):.2f}")
+    if abs(curve) > 3:
+        print(f"Straight driving drifts {curve:+.0f} deg/s: try http://192.168.4.1/trim?v=15 (or -15) and run")
+        print("--calibrate again; keep the TRIM value that makes the straight-line test closest to 0.")
     if abs(abs(rp) - abs(rn)) > 0.3 and min(abs(rp), abs(rn)) >= 0.3:
         print("Note: the two turn directions are very different - check for a dragging cable or a weak wheel.")
 
